@@ -20,15 +20,18 @@ func (r *Reader) ReadFrame(ctx context.Context) (*Frame, error) {
 	return r.codec.Decode(ctx, r.src)
 }
 
-// ReadFrameLimited reads up to maxBytes total payload across frames.
+// ReadFrameLimited reads one frame and rejects payloads exceeding maxBytes.
+// An over-limit frame yields ErrPayloadTooLarge (and a nil frame) rather than
+// a silently truncated payload, so callers cannot mistake a partial frame for
+// a complete one.
 func (r *Reader) ReadFrameLimited(ctx context.Context, maxBytes int) (*Frame, error) {
 	f, err := r.codec.Decode(ctx, r.src)
 	if err != nil {
 		return nil, err
 	}
 	if len(f.Payload) > maxBytes {
-		f.Payload = f.Payload[:maxBytes]
-		return f, nil
+		r.codec.Release(f)
+		return nil, ErrPayloadTooLarge
 	}
 	return f, nil
 }
