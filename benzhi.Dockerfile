@@ -1,9 +1,13 @@
-FROM golang:1.22-bookworm AS build
-WORKDIR /src
-COPY . .
-RUN CGO_ENABLED=0 go build -o /proxyd ./cmd/proxyd
+# 评测专用：保留完整 Go 工具链（勿改成多阶段/只留二进制）
+FROM golang:1.22
 
-FROM gcr.io/distroless/static-debian12
-COPY --from=build /proxyd /proxyd
-EXPOSE 8232
-ENTRYPOINT ["/proxyd"]
+WORKDIR /app
+
+COPY go.mod ./
+RUN go mod download
+
+COPY . .
+
+RUN go build ./...
+
+CMD ["bash"]
